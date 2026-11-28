@@ -4,10 +4,7 @@ set -eu
 ROOT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 cd "$ROOT_DIR"
 
-if [ -f dist/generate-token.mjs ]; then
-  exec node dist/generate-token.mjs "$@"
+if [ -x ./drafts-mcp-bridge ]; then
+  exec ./drafts-mcp-bridge token "$@"
 fi
-
-pnpm run build
-
-exec node dist/generate-token.js "$@"
+exec ./node_modules/.bin/tsx src/generate-token.ts "$@"

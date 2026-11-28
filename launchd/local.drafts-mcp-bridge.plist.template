@@ -11,13 +11,14 @@
 
   <key>ProgramArguments</key>
   <array>
-    <string>__LAUNCHER__</string>
+    <string>__EXECUTABLE__</string>
+    <string>serve</string>
   </array>
 
   <key>EnvironmentVariables</key>
   <dict>
-    <key>DRAFTS_MCP_BRIDGE_ROOT</key>
-    <string>__REPO_ROOT__</string>
+    <key>DRAFTS_MCP_BRIDGE_READY_FILE</key>
+    <string>launch-agent-url</string>
     <key>XDG_CONFIG_HOME</key>
     <string>__CONFIG_HOME__</string>
     <key>PATH</key>

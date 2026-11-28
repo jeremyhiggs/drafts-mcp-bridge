@@ -32,9 +32,9 @@ if [ "$1" = print ]; then echo 'state = running'; fi
   expect((await stat(path.join(home, "Library/Logs/drafts-mcp-bridge"))).isDirectory()).toBe(true);
 });
 
-test.each([false, true])(
-  "live check detects app errors without printing app data (error=%s)",
-  async (appError) => {
+test.each(["success", "app error", "wrong installed version"])(
+  "live check handles %s without printing app data",
+  async (scenario) => {
     const requests: string[] = [];
     const server = createServer(async (req, res) => {
       if (req.headers.authorization !== "Bearer diagnostic-token") {
@@ -72,7 +72,7 @@ test.each([false, true])(
         case "tools/call":
           expect(request.params.name).toBe("drafts_list_workspaces");
           result = {
-            isError: appError,
+            isError: scenario === "app error",
             content: [{ type: "text", text: "private app data diagnostic-token" }],
           };
           break;
@@ -88,36 +88,46 @@ test.each([false, true])(
     const address = server.address();
     if (!address || typeof address === "string") throw new Error("No test listener");
     const home = await mkdtemp(path.join(tmpdir(), "bridge-check-"));
+    const installing = scenario === "wrong installed version";
+    if (installing) {
+      await writeFile(path.join(home, "launch-agent-url"), `http://127.0.0.1:${address.port}/mcp`);
+    }
     try {
       const invocation = execute(
         process.execPath,
         [
           "--import",
-          "tsx",
+          import.meta.resolve("tsx"),
           path.join(root, "src/check-bridge.ts"),
-          `http://127.0.0.1:${address.port}/mcp`,
+          installing ? "--launch-agent" : `http://127.0.0.1:${address.port}/mcp`,
         ],
         {
-          cwd: root,
+          cwd: installing ? home : root,
           env: { ...process.env, XDG_CONFIG_HOME: home, DRAFTS_MCP_TOKEN: "diagnostic-token" },
         },
       );
-      if (appError) {
-        const failure = await invocation.catch(
-          (error: { code: number; stdout: string; stderr: string }) => error,
-        );
-        expect(failure).toHaveProperty("code", 1);
-        expect(failure.stderr).toContain("FAIL");
-        expect(failure.stdout + failure.stderr).not.toMatch(/private app data|diagnostic-token/);
-      } else {
+      if (scenario === "success") {
         const output = await invocation;
         expect(output.stdout).toContain("PASS");
         expect(output.stdout).toContain("1.2.3");
         expect(output.stdout + output.stderr).not.toMatch(/private app data|diagnostic-token/);
+      } else {
+        const failure = await invocation.catch(
+          (error: { code: number; stdout: string; stderr: string }) => error,
+        );
+        expect(failure).toHaveProperty("code", 1);
+        expect(failure.stderr).toContain(
+          installing ? "verify the installed MCP release" : "read from Drafts",
+        );
+        expect(failure.stdout + failure.stderr).not.toMatch(/private app data|diagnostic-token/);
       }
       expect(requests).toContain("initialize");
-      expect(requests).toContain("tools/list");
-      expect(requests).toContain("tools/call");
+      if (installing) {
+        expect(requests).not.toContain("tools/call");
+      } else {
+        expect(requests).toContain("tools/list");
+        expect(requests).toContain("tools/call");
+      }
     } finally {
       await new Promise<void>((resolve, reject) =>
         server.close((error) => (error ? reject(error) : resolve())),
@@ -138,23 +148,25 @@ test("restart refuses an unloaded service", async () => {
   ).rejects.toMatchObject({ code: 1, stderr: expect.stringContaining("not loaded") });
 });
 
-test.each(["http://example.com/mcp", "https://user:password@example.com/mcp"])(
-  "live check refuses unsafe endpoint %s",
-  async (url) => {
-    const home = await mkdtemp(path.join(tmpdir(), "bridge-unsafe-"));
-    const result = await execute(
-      process.execPath,
-      ["--import", "tsx", path.join(root, "src/check-bridge.ts"), url],
-      {
-        cwd: root,
-        env: { ...process.env, XDG_CONFIG_HOME: home, DRAFTS_MCP_TOKEN: "diagnostic-token" },
-      },
-    ).catch((error: { code: number; stdout: string; stderr: string }) => error);
-    expect(result).toHaveProperty("code", 1);
-    expect(result.stderr).toContain("validate endpoint");
-    expect(result.stdout + result.stderr).not.toMatch(/diagnostic-token|password/);
-  },
-);
+test.each([
+  "http://example.com/mcp",
+  "http://0.0.0.0:3060/mcp",
+  "http://[::]:3060/mcp",
+  "https://user:password@example.com/mcp",
+])("live check refuses unsafe endpoint %s", async (url) => {
+  const home = await mkdtemp(path.join(tmpdir(), "bridge-unsafe-"));
+  const result = await execute(
+    process.execPath,
+    ["--import", "tsx", path.join(root, "src/check-bridge.ts"), url],
+    {
+      cwd: root,
+      env: { ...process.env, XDG_CONFIG_HOME: home, DRAFTS_MCP_TOKEN: "diagnostic-token" },
+    },
+  ).catch((error: { code: number; stdout: string; stderr: string }) => error);
+  expect(result).toHaveProperty("code", 1);
+  expect(result.stderr).toContain("validate endpoint");
+  expect(result.stdout + result.stderr).not.toMatch(/diagnostic-token|password/);
+});
 
 test("live check stops before sending credentials when unauthenticated access succeeds", async () => {
   let authenticated = false;

@@ -1,0 +1,79 @@
+[tools]
+node = "26.13.1"
+
+[tasks.setup]
+description = "Install the locked dependencies"
+run = "pnpm install --frozen-lockfile"
+
+[tasks.audit]
+description = "Check dependencies for moderate or higher vulnerabilities"
+run = "pnpm audit --audit-level moderate"
+
+[tasks.outdated]
+description = "List dependency updates"
+run = "pnpm outdated"
+
+[tasks.dev]
+description = "Run the bridge from TypeScript source"
+run = "./node_modules/.bin/tsx src/index.ts"
+
+[tasks.test]
+description = "Run the test suite"
+run = "./node_modules/.bin/vitest run"
+
+[tasks.lint]
+description = "Lint the source"
+run = "./node_modules/.bin/biome lint ."
+
+[tasks.format]
+description = "Format the source"
+run = "./node_modules/.bin/biome format --write ."
+
+[tasks."format:check"]
+description = "Check source formatting"
+run = "./node_modules/.bin/biome format ."
+
+[tasks.typecheck]
+description = "Check TypeScript types"
+run = "./node_modules/.bin/tsc -p tsconfig.json --noEmit"
+
+[tasks.build]
+description = "Compile the bridge from source"
+run = "./node_modules/.bin/tsc -p tsconfig.build.json"
+
+[tasks.release]
+description = "Build the standalone Apple Silicon release"
+depends = ["build"]
+run = "node scripts/build-release.mjs"
+
+[tasks."launchd:install"]
+description = "Install and verify the LaunchAgent from a built release"
+run = "./scripts/install-launch-agent.sh"
+
+[tasks."launchd:restart"]
+description = "Restart the installed LaunchAgent"
+run = "./scripts/restart-launch-agent.sh"
+
+[tasks."launchd:logs"]
+description = "Follow the LaunchAgent logs"
+run = "./scripts/tail-launch-agent-logs.sh"
+
+[tasks."launchd:uninstall"]
+description = "Uninstall the LaunchAgent"
+run = "./scripts/uninstall-launch-agent.sh"
+
+[tasks."bridge:test"]
+description = "Test an endpoint with an authenticated Drafts read"
+run = "./scripts/check-bridge.sh"
+
+[tasks."token:generate"]
+description = "Create the private bridge token"
+run = "./scripts/generate-token.sh"
+
+[tasks.start]
+description = "Run the bridge in the foreground"
+run = "./scripts/run-server.sh"
+
+[tasks."start:tailscale"]
+description = "Run the bridge in the foreground with Tailscale Serve"
+run = "./scripts/run-tailscale.sh"

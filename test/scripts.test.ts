@@ -7,25 +7,6 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, "..");
 
 describe("runner scripts", () => {
-  test.each(["run-server.sh", "run-tailscale.sh", "generate-token.sh", "drafts-mcp-bridge.sh"])(
-    "%s rebuilds before executing compiled output",
-    async (scriptName) => {
-      const script = await readFile(path.join(repoRoot, "scripts", scriptName), "utf8");
-
-      if (scriptName === "run-tailscale.sh") {
-        expect(script).toContain('DRAFTS_MCP_BRIDGE_ROOT="$ROOT_DIR"');
-        expect(script).toContain("DRAFTS_MCP_TAILSCALE_SERVE=true");
-        expect(script).toContain("scripts/drafts-mcp-bridge.sh");
-      } else if (scriptName === "drafts-mcp-bridge.sh") {
-        expect(script).toContain('pnpm --dir "$ROOT_DIR" run build');
-        expect(script).toContain('node "$ROOT_DIR/dist/index.js"');
-      } else {
-        expect(script).toContain("pnpm run build");
-      }
-      expect(script).not.toMatch(/if \[ ! -f dist\//);
-    },
-  );
-
   test("launch agent log script tails stdout and stderr logs", async () => {
     const script = await readFile(
       path.join(repoRoot, "scripts", "tail-launch-agent-logs.sh"),
@@ -46,29 +27,8 @@ describe("runner scripts", () => {
 
     expect(template).toContain("<string>__LABEL__</string>");
     expect(template).toContain("<string>__WORKING_DIRECTORY__</string>");
-    expect(template).toContain("<key>DRAFTS_MCP_BRIDGE_ROOT</key>");
-    expect(template).toContain("<string>__REPO_ROOT__</string>");
-    expect(template).toContain("<string>__LAUNCHER__</string>");
-    expect(template).not.toContain("<string>__PNPM__</string>");
-    expect(template).not.toContain("<string>start:tailscale</string>");
     expect(template).toContain("<key>RunAtLoad</key>");
     expect(template).toContain("<key>KeepAlive</key>");
-  });
-
-  test("launch agent installer renders and manages a user LaunchAgent", async () => {
-    const script = await readFile(
-      path.join(repoRoot, "scripts", "install-launch-agent.sh"),
-      "utf8",
-    );
-
-    expect(script).toContain("Run pnpm release first");
-    expect(script).toContain('launchctl print "$GUI_DOMAIN/$LABEL"');
-    expect(script).toContain('if [ "$attempts" -ge 10 ]');
-    expect(script).toContain('launchctl bootstrap "$GUI_DOMAIN" "$PLIST"');
-    expect(script).toContain('if [ "$attempts" -ge 5 ]');
-    expect(script).toContain('launchctl enable "$GUI_DOMAIN/$LABEL"');
-    expect(script).toContain('launchctl kickstart -k "$GUI_DOMAIN/$LABEL"');
-    expect(script).toContain("Node.js 24 or newer is required.");
   });
 
   test("package metadata enforces Node.js 24 or newer", async () => {

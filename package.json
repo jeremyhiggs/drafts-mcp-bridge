@@ -7,25 +7,6 @@
   "bin": {
     "drafts-mcp-bridge": "./dist/index.js"
   },
-  "scripts": {
-    "bridge:test": "scripts/check-bridge.sh",
-    "build": "tsc -p tsconfig.build.json",
-    "build:release": "node scripts/build-release.mjs",
-    "dev": "tsx src/index.ts",
-    "format": "biome format --write .",
-    "format:check": "biome format .",
-    "launchd:install": "scripts/install-launch-agent.sh",
-    "launchd:logs": "scripts/tail-launch-agent-logs.sh",
-    "launchd:restart": "scripts/restart-launch-agent.sh",
-    "launchd:uninstall": "scripts/uninstall-launch-agent.sh",
-    "lint": "biome lint .",
-    "release": "pnpm run build && pnpm run build:release",
-    "start": "scripts/run-server.sh",
-    "start:tailscale": "scripts/run-tailscale.sh",
-    "test": "vitest run",
-    "token:generate": "scripts/generate-token.sh",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
-  },
   "dependencies": {
     "@agiletortoise/drafts-mcp-server": "1.0.12",
     "@modelcontextprotocol/sdk": "1.32.0",
