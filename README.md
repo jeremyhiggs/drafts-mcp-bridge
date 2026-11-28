@@ -209,3 +209,5 @@ mise run audit
 ```
 
 Tests use a fake stdio MCP server and an extracted archive. Tests substitute commands for AppleScript, Tailscale, and launchctl and use temporary config and token files.
+
+For a release, bump the version in `package.json` and add a matching version heading in [CHANGELOG.md](CHANGELOG.md). After the checks pass on `main`, CI tags the tested commit and records its changelog entry as an immutable source-only GitHub release. Enable release immutability in the repository settings before the first automated release. [GitHub release settings](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/establish-provenance-and-integrity/prevent-release-changes)

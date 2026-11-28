@@ -52,3 +52,34 @@ jobs:
   audit:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     uses: ./.github/workflows/dependency-audit.yml
+
+  release:
+    needs: [checks, audit]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout the tested commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      - name: Install locked Node.js with mise
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          version: '2026.11.14'
+          install_args: --locked node
+
+      - name: Detect a version bump
+        id: release
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+        run: node scripts/release-plan.mjs
+
+      - name: Publish the immutable GitHub release
+        if: steps.release.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        run: bash scripts/publish-release.sh "$RUNNER_TEMP/drafts-release-notes.md"
