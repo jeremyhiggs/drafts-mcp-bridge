@@ -156,10 +156,18 @@ const scripts = path.join(root, "scripts");
 const releaseScripts = path.join(output, "scripts");
 rmSync(releaseScripts, { recursive: true, force: true });
 mkdirSync(releaseScripts);
-for (const name of readdirSync(scripts)) {
-  if (name.endsWith(".sh") && name !== "publish-release.sh") {
-    cpSync(path.join(scripts, name), path.join(releaseScripts, name));
-  }
+for (const name of [
+  "check-bridge.sh",
+  "drafts-mcp-bridge.sh",
+  "generate-token.sh",
+  "install-launch-agent.sh",
+  "restart-launch-agent.sh",
+  "run-server.sh",
+  "run-tailscale.sh",
+  "tail-launch-agent-logs.sh",
+  "uninstall-launch-agent.sh",
+]) {
+  cpSync(path.join(scripts, name), path.join(releaseScripts, name));
 }
 const staging = mkdtempSync(path.join(output, ".sea-"));
 try {
