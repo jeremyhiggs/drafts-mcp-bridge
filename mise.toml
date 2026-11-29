@@ -38,12 +38,15 @@ description = "Check TypeScript types"
 run = "./node_modules/.bin/tsc -p tsconfig.json --noEmit"
 
 [tasks.build]
-description = "Compile the bridge from source"
+description = "Build the JavaScript CLI and standalone Apple Silicon release"
+depends = ["build:js", "build:release"]
+
+[tasks."build:js"]
+description = "Compile the TypeScript CLI to dist/"
 run = "./node_modules/.bin/tsc -p tsconfig.build.json"
 
-[tasks.release]
+[tasks."build:release"]
 description = "Build the standalone Apple Silicon release"
-depends = ["build"]
 run = "node scripts/build-release.mjs"
 
 [tasks."launchd:install"]

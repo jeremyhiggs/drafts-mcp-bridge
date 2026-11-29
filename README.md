@@ -30,7 +30,7 @@ Keep `config.env` at mode `0600`. Without this setting, the LaunchAgent serves o
 Build and install:
 
 ```sh
-mise run release
+mise run build:release
 mise run launchd:install
 ```
 
@@ -128,7 +128,7 @@ Release versions append a fingerprint of the Node.js version, bundled code, and 
 Rebuild and reinstall to update the LaunchAgent:
 
 ```sh
-mise run release
+mise run build:release
 mise run launchd:install
 ```
 
@@ -204,9 +204,10 @@ mise run lint
 mise run typecheck
 mise run test
 mise run build
-mise run release
 mise run audit
 ```
+
+On Apple Silicon, `mise run build` produces the JavaScript CLI in `dist/` and the standalone archive in `release/`. Run `mise run build:js` for the CLI or `mise run build:release` for the archive.
 
 Tests use a fake stdio MCP server and an extracted archive. Tests substitute commands for AppleScript, Tailscale, and launchctl and use temporary config and token files.
 
