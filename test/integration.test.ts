@@ -230,12 +230,16 @@ case "$1" in
     ;;
   kickstart)
     cd "$(plutil -extract WorkingDirectory raw "$plist")"
-    executable=$(plutil -extract ProgramArguments.0 raw "$plist")
-    command=$(plutil -extract ProgramArguments.1 raw "$plist")
     for key in PATH XDG_CONFIG_HOME DRAFTS_MCP_BRIDGE_READY_FILE; do
       export "$key=$(plutil -extract EnvironmentVariables."$key" raw "$plist")"
     done
-    "$executable" "$command" > "$state.out" 2> "$state.err" &
+    count=$(plutil -extract ProgramArguments raw -expect array "$plist")
+    set --
+    while [ "$#" -lt "$count" ]; do
+      argument=$(plutil -extract ProgramArguments."$#" raw -expect string "$plist")
+      set -- "$@" "$argument"
+    done
+    "$@" > "$state.out" 2> "$state.err" &
     echo "$!" > "$state.pid"
     ;;
 esac
