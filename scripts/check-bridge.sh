@@ -4,10 +4,7 @@ set -eu
 ROOT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 cd "$ROOT_DIR"
 
-if [ -f dist/check-bridge.mjs ]; then
-  exec node dist/check-bridge.mjs "$@"
+if [ -x ./drafts-mcp-bridge ]; then
+  exec ./drafts-mcp-bridge check "$@"
 fi
-
-pnpm run build
-
-exec node dist/check-bridge.js "$@"
+exec ./node_modules/.bin/tsx src/check-bridge.ts "$@"

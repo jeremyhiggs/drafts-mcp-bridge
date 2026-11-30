@@ -6,13 +6,8 @@ if [ -z "$ROOT_DIR" ]; then
   ROOT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 fi
 
-if [ -z "${DRAFTS_MCP_ENV_FILE:-}" ] && [ -f "$ROOT_DIR/.env" ]; then
-  export DRAFTS_MCP_ENV_FILE="$ROOT_DIR/.env"
+cd "$ROOT_DIR"
+if [ -x ./drafts-mcp-bridge ]; then
+  exec ./drafts-mcp-bridge serve "$@"
 fi
-
-if [ -f "$ROOT_DIR/dist/index.mjs" ]; then
-  exec node "$ROOT_DIR/dist/index.mjs" "$@"
-fi
-
-pnpm --dir "$ROOT_DIR" run build
-exec node "$ROOT_DIR/dist/index.js" "$@"
+exec ./node_modules/.bin/tsx src/index.ts "$@"

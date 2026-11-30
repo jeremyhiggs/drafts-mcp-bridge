@@ -8,17 +8,16 @@ if [ "$#" -gt 1 ]; then
   echo "Usage: $0 [release-folder]" >&2
   exit 1
 fi
-if [ ! -f "$ROOT_DIR/dist/index.mjs" ]; then
+if [ ! -x "$ROOT_DIR/drafts-mcp-bridge" ]; then
   ROOT_DIR="$ROOT_DIR/release/drafts-mcp-bridge"
 fi
 ROOT_DIR="${1:-$ROOT_DIR}"
-if [ ! -f "$ROOT_DIR/dist/index.mjs" ] || [ ! -f "$ROOT_DIR/dist/config.mjs" ]; then
-  echo "Missing release folder. Run pnpm release first, or pass a release-folder path." >&2
+if [ ! -x "$ROOT_DIR/drafts-mcp-bridge" ]; then
+  echo "Missing release folder. Build it with mise run build:release, or pass a release-folder path." >&2
   exit 1
 fi
 ROOT_DIR="$(CDPATH= cd -- "$ROOT_DIR" && pwd)"
-cd "$ROOT_DIR"
-TEMPLATE="$ROOT_DIR/launchd/$LABEL.plist.template"
+SOURCE_ROOT="$ROOT_DIR"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 SERVICE_DIR="$HOME/Library/Application Support/drafts-mcp-bridge"
 RELEASES_DIR="$SERVICE_DIR/releases"
@@ -26,6 +25,8 @@ LOG_DIR="$HOME/Library/Logs/drafts-mcp-bridge"
 STDOUT_LOG="$LOG_DIR/out.log"
 STDERR_LOG="$LOG_DIR/err.log"
 GUI_DOMAIN="gui/$(id -u)"
+CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+SERVICE_PATH="$PATH"
 
 require_command() {
   if ! command -v "$1" >/dev/null 2>&1; then
@@ -48,15 +49,19 @@ xml_escape() {
 render_template() {
   sed \
     -e "s#__LABEL__#$(xml_escape "$LABEL")#g" \
-    -e "s#__REPO_ROOT__#$(xml_escape "$ROOT_DIR")#g" \
-    -e "s#__WORKING_DIRECTORY__#$(xml_escape "$SERVICE_DIR")#g" \
-    -e "s#__LAUNCHER__#$(xml_escape "$LAUNCHER_PATH")#g" \
+    -e "s#__WORKING_DIRECTORY__#$(xml_escape "$ROOT_DIR")#g" \
+    -e "s#__EXECUTABLE__#$(xml_escape "$BRIDGE_BIN")#g" \
     -e "s#__PATH__#$(xml_escape "$SERVICE_PATH")#g" \
     -e "s#__CONFIG_HOME__#$(xml_escape "$CONFIG_HOME")#g" \
     -e "s#__STDOUT_LOG__#$(xml_escape "$STDOUT_LOG")#g" \
     -e "s#__STDERR_LOG__#$(xml_escape "$STDERR_LOG")#g" \
-    "$TEMPLATE"
+    "$ROOT_DIR/launchd/$LABEL.plist.template"
 }
+
+run_with_service_config() (
+  cd "$ROOT_DIR"
+  exec env -i HOME="$HOME" XDG_CONFIG_HOME="$CONFIG_HOME" PATH="$SERVICE_PATH" "$BRIDGE_BIN" "$@"
+)
 
 wait_for_service_removal() {
   attempts=0
@@ -93,26 +98,17 @@ bootstrap_launch_agent() {
   done
 }
 
-require_command node
 require_command launchctl
 require_command plutil
 
-NODE_MAJOR="$(node -p 'Number(process.versions.node.split(".")[0])')"
-if [ "$NODE_MAJOR" -lt 24 ]; then
-  echo "Node.js 24 or newer is required." >&2
+if ! RELEASE_VERSION="$("$SOURCE_ROOT/drafts-mcp-bridge" --version)"; then
+  echo "The bridge executable could not run. This release requires an Apple Silicon Mac." >&2
   exit 1
 fi
-
-NODE_PATH="$(command -v node)"
-LAUNCHER_PATH="$SERVICE_DIR/drafts-mcp-bridge.sh"
-SERVICE_PATH="$(dirname "$NODE_PATH"):$PATH"
-
-RELEASE_VERSION="$(node -e '
-const pkg = require(process.argv[1]);
-const version = `${pkg.version}+${pkg.buildId}`;
-if (!pkg.buildId || !/^[A-Za-z0-9.+_-]+$/.test(version)) process.exit(1);
-process.stdout.write(version);
-' "$ROOT_DIR/package.json")"
+if ! printf '%s\n' "$RELEASE_VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+\+[0-9a-f]{12}$'; then
+  echo "The bridge executable reported an invalid release version." >&2
+  exit 1
+fi
 mkdir -p "$RELEASES_DIR"
 LOCK_DIR="$SERVICE_DIR/.install.lock"
 if ! mkdir "$LOCK_DIR"; then
@@ -125,68 +121,48 @@ cleanup() {
   rmdir "$LOCK_DIR"
 }
 trap cleanup EXIT
-SOURCE_ROOT="$ROOT_DIR"
+echo "Installing bridge $RELEASE_VERSION."
 ROOT_DIR="$(mktemp -d "$RELEASES_DIR/$RELEASE_VERSION.XXXXXX")"
 NEW_RELEASE="$ROOT_DIR"
-for part in dist scripts launchd README.md .env.example package.json THIRD_PARTY_NOTICES.txt; do
+BRIDGE_BIN="$ROOT_DIR/drafts-mcp-bridge"
+for part in drafts-mcp-bridge scripts launchd README.md .env.example package.json NODE-LICENSE.txt THIRD_PARTY_NOTICES.txt; do
   cp -R "$SOURCE_ROOT/$part" "$ROOT_DIR/"
 done
-cd "$ROOT_DIR"
-SOURCE_LAUNCHER_PATH="$ROOT_DIR/scripts/drafts-mcp-bridge.sh"
-CONFIG_MODULE="$ROOT_DIR/dist/config.mjs"
-
-CONFIG_HOME="$(node --input-type=module - "$CONFIG_MODULE" <<'NODE'
-import { dirname } from "node:path";
-import { pathToFileURL } from "node:url";
-const { defaultTokenFile } = await import(pathToFileURL(process.argv[2]).href);
-console.log(dirname(dirname(defaultTokenFile())));
-NODE
-)"
-cd "$SERVICE_DIR"
-TAILSCALE_SERVE="$(env -i HOME="$HOME" XDG_CONFIG_HOME="$CONFIG_HOME" PATH="$SERVICE_PATH" node --input-type=module - "$CONFIG_MODULE" <<'NODE'
-import { pathToFileURL } from "node:url";
-const { loadConfig } = await import(pathToFileURL(process.argv[2]).href);
-console.log(loadConfig().tailscaleServe);
-NODE
-)"
+TAILSCALE_SERVE="$(run_with_service_config launch-agent-mode)"
 if [ "$TAILSCALE_SERVE" = "true" ]; then
   require_command tailscale
 fi
 
 mkdir -p "$HOME/Library/LaunchAgents" "$SERVICE_DIR" "$LOG_DIR"
-STAGED_LAUNCHER="$ROOT_DIR/${LAUNCHER_PATH##*/}"
 STAGED_PLIST="$ROOT_DIR/$LABEL.plist"
-cp "$SOURCE_LAUNCHER_PATH" "$STAGED_LAUNCHER"
-chmod 755 "$STAGED_LAUNCHER"
 render_template > "$STAGED_PLIST"
 plutil -lint "$STAGED_PLIST" >/dev/null
 
 launchctl bootout "$GUI_DOMAIN/$LABEL" >/dev/null 2>&1 || true
 wait_for_service_removal
 
-NEW_RELEASE=""
-mv -f "$STAGED_LAUNCHER" "$LAUNCHER_PATH"
 mv -f "$STAGED_PLIST" "$PLIST"
+NEW_RELEASE=""
+
+echo "Starting $LABEL."
 bootstrap_launch_agent
 launchctl enable "$GUI_DOMAIN/$LABEL"
 launchctl kickstart -k "$GUI_DOMAIN/$LABEL"
-attempts=0
-until launchctl print "$GUI_DOMAIN/$LABEL" | grep -q 'state = running'; do
-  attempts=$((attempts + 1))
-  if [ "$attempts" -ge 10 ]; then
-    echo "Timed out waiting for $LABEL to run; previous releases were kept." >&2
-    exit 1
-  fi
-  sleep 1
-done
+if ! run_with_service_config check --launch-agent; then
+  echo "The LaunchAgent is installed, but verification failed. Previous releases were kept." >&2
+  echo "Logs: $LOG_DIR" >&2
+  exit 1
+fi
 
 for old_release in "$RELEASES_DIR"/*; do
-  if [ -d "$old_release" ] && [ "$old_release" != "$ROOT_DIR" ]; then
+  if [ "$old_release" != "$ROOT_DIR" ] && [ -d "$old_release" ] \
+    && [ ! -L "$old_release" ] && [ -f "$old_release/package.json" ] \
+    && { [ -x "$old_release/drafts-mcp-bridge" ] || [ -f "$old_release/dist/index.mjs" ]; }; then
     rm -rf "$old_release"
   fi
 done
 
-echo "Installed and started $LABEL"
+echo "Installed and verified $LABEL"
 echo "Plist: $PLIST"
-echo "Launcher: $LAUNCHER_PATH"
+echo "Release: $ROOT_DIR"
 echo "Logs:  $LOG_DIR"

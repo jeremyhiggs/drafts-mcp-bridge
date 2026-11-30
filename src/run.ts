@@ -1,3 +1,4 @@
+import { renameSync, writeFileSync } from "node:fs";
 import { loadConfig } from "./config.js";
 import { parseRuntimeArgs } from "./runtime-args.js";
 import { startBridge, type BridgeRuntime } from "./server.js";
@@ -29,6 +30,14 @@ export async function runBridge(args: string[]): Promise<void> {
       checkTailscaleServePathAvailable(runtime);
       registerTailscaleServe(runtime);
       console.error(`tailscale serve path=${TAILSCALE_SERVE_PATH}`);
+    }
+
+    const readyFile = process.env.DRAFTS_MCP_BRIDGE_READY_FILE;
+    if (readyFile) {
+      // Publish the actual endpoint after startup, including an OS-assigned port.
+      const pending = `${readyFile}.tmp`;
+      writeFileSync(pending, runtime.url.href, { mode: 0o600 });
+      renameSync(pending, readyFile);
     }
   } catch (error) {
     await (runtime ? runtime.close() : upstream.close());
