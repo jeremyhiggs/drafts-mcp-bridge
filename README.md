@@ -6,13 +6,13 @@ Run the [Drafts MCP server](https://github.com/agiletortoise/drafts-mcp-server) 
 
 ## Install the background service
 
-You need an Apple Silicon Mac with Drafts installed. Install [mise](https://mise.jdx.dev/) and the pnpm version pinned in `package.json` to build. Tailscale is needed only when Serve is enabled.
+You need an Apple Silicon Mac with Drafts installed. Install mise to set up the project's pinned Node.js and pnpm versions. Tailscale is needed only when Serve is enabled. [Install mise](https://mise.jdx.dev/)
 
 [GitHub releases](https://github.com/jeremyhiggs/drafts-mcp-bridge/releases) identify the tested source commit. Build the executable on the Mac where it will run so you can install it without downloading an unnotarized executable. From the checkout or extracted source:
 
 ```sh
 mise trust
-mise install --locked node
+mise install
 mise run setup
 mise run token:generate
 ```
@@ -193,7 +193,7 @@ From an extracted release, use:
 
 ## Development
 
-Use `mise tasks` to list the development and operator commands. Mise selects Node.js from `mise.lock`, which pins checksums for the official archives. The release build uses the same Node.js binary for the embedded runtime.
+Use `mise tasks` to list the development and operator commands. `mise install` uses `mise.lock` for the project's Node.js and pnpm versions and archive checksums. The release build embeds the locked Node.js binary. When updating pnpm, keep the exact version in `mise.toml` and `package.json` in sync, then run `mise lock`.
 
 CI checks formatting, lint, types, tests, builds, and dependency advisories on pull requests and pushes to `main`. The audit also runs daily at 00:00 UTC. The workspace uses a moderate audit threshold and requires dependency publish times to enforce the seven-day release-age policy.
 

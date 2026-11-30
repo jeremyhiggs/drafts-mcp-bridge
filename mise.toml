@@ -1,5 +1,9 @@
 [tools]
 node = "26.13.1"
+pnpm = "11.28.11"
+
+[tool_config]
+locked = true
 
 [tasks.setup]
 description = "Install the locked dependencies"
