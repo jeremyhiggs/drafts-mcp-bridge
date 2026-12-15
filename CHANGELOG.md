@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1
+
+- Update the MCP SDK's transitive `cross-spawn` dependency to address three Windows-only advisories.
+- Run the verified mise executable in CI, install release tools without restoring a cache, and scope Git authentication to the publish step.
+
 ## 0.2.0
 
 - The Apple Silicon release embeds Node.js, the bridge, and the pinned Drafts MCP server with its AppleScript code in one executable. Launchd starts that executable directly from the installed release.
